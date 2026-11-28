@@ -315,6 +315,8 @@ func TestDownload_FileName(t *testing.T) {
 		{name: "title with a Windows directory", title: `out\kubev-mirror.iso`, wantName: "kubev-mirror.iso"},
 		{name: "no title", wantName: isoName},
 		{name: "title leaving the directory", title: "kubev-mirror/..", wantErr: true},
+		{name: "title of two dots", title: "..", wantErr: true},
+		{name: "title of one dot", title: ".", wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -339,6 +341,29 @@ func TestDownload_FileName(t *testing.T) {
 				t.Errorf("Download() path = %q, want %q", path, want)
 			}
 			checkFile(t, path, data, wantPerm(t, 0o644))
+		})
+	}
+}
+
+// TestDownload_CallerFileNameStaysInDir checks that a file name given by the caller cannot
+// place the download outside the output directory either.
+func TestDownload_CallerFileNameStaysInDir(t *testing.T) {
+	for _, name := range []string{"..", "../escaped", "sub/../../escaped", `..\escaped`, "/tmp/escaped", "."} {
+		t.Run(name, func(t *testing.T) {
+			data := []byte("binary for " + name)
+			store, _ := buildStore(t, latestTag, conformanceTester, data)
+			parent := t.TempDir()
+			dir := filepath.Join(parent, "out")
+
+			path, err := Download(context.Background(), discardLogger(), store, Request{
+				Tag: latestTag, BinaryName: conformanceTester, Dir: dir, FileName: name,
+			})
+			if err == nil {
+				t.Fatalf("Download() saved %q, want an error", path)
+			}
+			if _, err := os.Stat(filepath.Join(parent, "escaped")); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("file written outside the output directory (stat error %v)", err)
+			}
 		})
 	}
 }

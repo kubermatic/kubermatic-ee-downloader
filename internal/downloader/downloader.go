@@ -182,21 +182,30 @@ func IsBinaryLayer(layer ocispec.Descriptor, binaryName string) bool {
 }
 
 // fileName returns the name to save layer under: req.FileName when set, otherwise the last
-// element of the layer's title annotation, otherwise req.BinaryName.
+// element of the layer's title annotation, otherwise req.BinaryName. Every name must be a plain
+// file name, so the download stays inside the output directory.
 func fileName(req Request, layer ocispec.Descriptor) (string, error) {
-	if req.FileName != "" {
-		return req.FileName, nil
+	name := req.FileName
+	if name == "" {
+		name = req.BinaryName
+		if title, ok := layer.Annotations[ocispec.AnnotationTitle]; ok {
+			// The title comes from the registry and may hold a directory: keep only its last element.
+			name = title[strings.LastIndexAny(title, `/\`)+1:]
+			if !isPlainFileName(name) {
+				return "", fmt.Errorf("layer title %q is not a usable file name", title)
+			}
+		}
 	}
-	title, ok := layer.Annotations[ocispec.AnnotationTitle]
-	if !ok {
-		return req.BinaryName, nil
-	}
-	// The title comes from the registry: keep it inside the output directory.
-	name := title[strings.LastIndexAny(title, `/\`)+1:]
-	if name == "." || !filepath.IsLocal(name) {
-		return "", fmt.Errorf("layer title %q is not a usable file name", title)
+	if !isPlainFileName(name) {
+		return "", fmt.Errorf("%q is not a usable file name", name)
 	}
 	return name, nil
+}
+
+// isPlainFileName reports whether name is a single file name: no directory part on any OS,
+// not "." or "..", not empty.
+func isPlainFileName(name string) bool {
+	return name != "." && !strings.ContainsAny(name, `/\`) && filepath.IsLocal(name)
 }
 
 // alreadyDownloaded reports whether dest already holds layer: a regular file of the layer's
