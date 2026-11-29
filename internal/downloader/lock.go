@@ -18,6 +18,7 @@ package downloader
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/sirupsen/logrus"
@@ -55,7 +56,11 @@ type destLock struct {
 func lockDestination(log *logrus.Logger, dest string) (*destLock, error) {
 	path := dest + lockSuffix
 	for range lockAttempts {
-		file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
+		file, created, err := openLockFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			// The holder removed the lock file between our two opens: try again.
+			continue
+		}
 		if err != nil {
 			return withoutLock(log, dest, err), nil
 		}
@@ -64,8 +69,11 @@ func lockDestination(log *logrus.Logger, dest string) (*destLock, error) {
 			if errors.Is(err, errBusy) {
 				return nil, busyError(dest, path)
 			}
-			// Nobody can lock the file here, so it is of no use to anybody.
-			_ = os.Remove(path)
+			// The lock file is of no use to us. Remove it only if this process made it: one that
+			// was already there may belong to another process that holds a lock on it.
+			if created {
+				_ = os.Remove(path)
+			}
 			return withoutLock(log, dest, err), nil
 		}
 		// The lock counts only while path still names the locked file: the process that held
@@ -77,6 +85,20 @@ func lockDestination(log *logrus.Logger, dest string) (*destLock, error) {
 		_ = file.Close()
 	}
 	return nil, busyError(dest, path)
+}
+
+// openLockFile opens the lock file at path, creating it if needed, and reports whether this call
+// created it.
+func openLockFile(path string) (*os.File, bool, error) {
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+	if err == nil {
+		return file, true, nil
+	}
+	if !errors.Is(err, fs.ErrExist) {
+		return nil, false, err
+	}
+	file, err = os.OpenFile(path, os.O_RDWR, 0o644)
+	return file, false, err
 }
 
 // withoutLock warns that dest is downloaded without the lock, and returns a lock that holds nothing.

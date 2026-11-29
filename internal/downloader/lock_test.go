@@ -185,3 +185,26 @@ func TestDownload_WithoutFileLocks(t *testing.T) {
 		t.Errorf("lock file left behind (err = %v)", err)
 	}
 }
+
+// TestLockDestination_KeepsALockFileItDidNotMake fails to lock for a reason other than a busy
+// lock while the lock file is already there, as it is when another process made and holds it.
+// The download may go on without the lock, but it must not remove that file: a third download
+// would then make a new lock file, lock it and run next to the holder.
+func TestLockDestination_KeepsALockFileItDidNotMake(t *testing.T) {
+	old := tryLock
+	tryLock = func(*os.File) error { return errors.New("no locks available") }
+	t.Cleanup(func() { tryLock = old })
+
+	dest := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(dest+lockSuffix, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	l, err := lockDestination(discardLogger(), dest)
+	if err != nil {
+		t.Fatalf("lockDestination() error = %v, want a download without the lock", err)
+	}
+	l.release()
+	if _, err := os.Stat(dest + lockSuffix); err != nil {
+		t.Errorf("lock file made by another process was removed (err = %v)", err)
+	}
+}
