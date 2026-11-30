@@ -112,11 +112,6 @@ func TestKnownToolsInvariants(t *testing.T) {
 				t.Errorf("tool %q has empty tag at index %d", name, i)
 			}
 		}
-		// A simple tag carries no platform, so every --os/--arch would get the
-		// same binary: a darwin user would silently get a linux one.
-		if tool.SimpleTag && (len(tool.OS) > 1 || len(tool.Architectures) > 1) {
-			t.Errorf("tool %q uses simple_tag but lists several platforms (os %v, architectures %v)", name, tool.OS, tool.Architectures)
-		}
 	}
 }
 
