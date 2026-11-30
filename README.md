@@ -117,8 +117,11 @@ my-tool:
 | `tags` | Available version tags; the first entry is used as the default |
 | `architectures` | Supported CPU architectures |
 | `os` | Supported operating systems |
+| `simple_tag` | Optional. Pull `{tag}` as is instead of `{tag}-{os}_{arch}`; only for a tool published for one OS and one architecture |
 
-The tag pulled from the registry is constructed as `{tag}-{os}_{arch}`, e.g. `latest-cli-linux_amd64`.
+The tag pulled from the registry is constructed as `{tag}-{os}_{arch}`, e.g. `latest-cli-linux_amd64`. Every tag in `tags` has to exist for every listed OS and architecture. The catalog is live as soon as it is merged, so push the registry tags first.
+
+A `simple_tag` tool ignores `--os` and `--arch` when it picks the tag, so listing several platforms for it would hand every user the same binary. The catalog tests reject that.
 
 ### Using a Custom Catalog
 

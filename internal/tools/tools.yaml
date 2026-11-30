@@ -3,15 +3,15 @@ kubermatic-virtualization:
   registry: "quay.io/kubermatic/kubermatic-virtualization-installer"
   binary_name: "kubermatic-virtualization"
   tags:
-    - latest
     - v1.3.0
     - v1.2.1
     - v1.1.0
   architectures:
     - amd64
+    - arm64
   os:
     - linux
-  simple_tag: true
+    - darwin
 
 conformance-tester:
   description: "Kubermatic conformance cli"

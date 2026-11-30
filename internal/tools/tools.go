@@ -42,7 +42,9 @@ type Tool struct {
 	// OS lists the supported operating systems. Optional, defaults to "linux".
 	OS []string `yaml:"os"`
 	// SimpleTag disables the automatic "{version}-{os}_{arch}" tag construction.
-	// When true, the version string is used as the OCI tag directly.
+	// When true, the version string is used as the OCI tag directly, whatever
+	// --os and --arch say, so a simple-tag tool must list exactly one OS and one
+	// architecture (TestKnownToolsInvariants checks this).
 	SimpleTag bool `yaml:"simple_tag"`
 }
 
